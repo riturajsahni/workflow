@@ -1,0 +1,149 @@
+{
+  "workflow": {
+    "name": "loan_application_workflow",
+    "version": "1.0.0",
+    "description": "Multi-stage loan application decision workflow",
+    "stages": ["validation", "credit_check", "risk_assessment", "final_decision"],
+    "retryConfig": {
+      "maxRetries": 3,
+      "retryDelayMs": 1000,
+      "retryableErrors": ["EXTERNAL_API_FAILURE", "TIMEOUT"]
+    }
+  },
+  "stages": {
+    "validation": {
+      "description": "Basic input validation checks",
+      "rules": [
+        {
+          "id": "age_check",
+          "field": "age",
+          "operator": ">=",
+          "value": 18,
+          "action": "reject",
+          "severity": "critical"
+        },
+        {
+          "id": "income_positive",
+          "field": "annual_income",
+          "operator": ">",
+          "value": 0,
+          "action": "reject",
+          "message": "Annual income must be positive",
+          "severity": "critical"
+        },
+        {
+          "id": "loan_amount_positive",
+          "field": "loan_amount",
+          "operator": ">",
+          "value": 0,
+          "action": "reject",
+          "message": "Loan amount must be positive",
+          "severity": "critical"
+        },
+        {
+          "id": "loan_amount_max",
+          "field": "loan_amount",
+          "operator": "<=",
+          "value": 1000000,
+          "action": "reject",
+          "message": "Loan amount cannot exceed $1,000,000",
+          "severity": "critical"
+        }
+      ]
+    },
+   
+"credit_check": {
+  "description": "Credit score and history evaluation",
+  "externalService": "credit_score_api",
+  "rules": [
+    {
+      "id": "credit_score_minimum",
+      "field": "credit_score",
+      "operator": "<",
+      "value": 500,
+      "action": "reject",
+      "message": "Credit score too low",
+      "severity": "critical"
+    },
+    {
+      "id": "credit_score_review",
+      "field": "credit_score",
+      "operator": "<",
+      "value": 600,
+      "action": "manual_review",
+      "message": "Borderline credit score",
+      "severity": "warning"
+    }
+  ]
+},
+    "risk_assessment": {
+      "description": "Debt-to-income and risk scoring",
+      "rules": [
+        {
+          "id": "dti_ratio_check",
+          "field": "debt_to_income_ratio",
+          "operator": "<=",
+          "value": 0.5,
+          "action": "reject",
+          "severity": "critical"
+        },
+        {
+          "id": "dti_ratio_warning",
+          "field": "debt_to_income_ratio",
+          "operator": "between",
+          "value": [0.4, 0.5],
+          "action": "manual_review",
+          "message": "Debt-to-income ratio is elevated (40%-50%) — manual review required",
+          "severity": "warning"
+        },
+        {
+          "id": "employment_check",
+          "field": "employment_status",
+          "operator": "in",
+          "value": ["employed", "self_employed"],
+          "action": "proceed",
+          "message": "Employment status acceptable",
+          "severity": "info"
+        },
+        {
+          "id": "employment_review",
+          "field": "employment_status",
+          "operator": "not_in",
+          "value": ["employed", "self_employed"],
+          "action": "manual_review",
+          "message": "Non-standard employment — manual review required",
+          "severity": "warning"
+        },
+        {
+          "id": "loan_to_income_ratio",
+          "field": "loan_to_income_ratio",
+          "operator": ">",
+          "value": 5,
+          "action": "reject",
+          "message": "Loan amount exceeds 5x annual income",
+          "severity": "critical"
+        }
+      ]
+    },
+    "final_decision": {
+  "description": "Final decision stage",
+  "rules": [
+    {
+      "id": "fail_if_critical",
+      "field": "__critical_failures__",
+      "operator": ">",
+      "value": 0,
+      "action": "reject",
+      "message": "Critical failures found",
+      "severity": "critical"
+    }
+  ]
+}
+  },
+  "decisionMatrix": {
+    "reject": "REJECTED",
+    "approve": "APPROVED",
+    "manual_review": "MANUAL_REVIEW",
+    "retry": "RETRY"
+  }
+}
